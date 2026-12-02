@@ -237,13 +237,13 @@ def find(
     if not name:
         report_error("Name of the software to look for is not specified, which is required!")
 
-    rich_print(f":magnifying_glass_tilted_right: Searching EESSI software catalog for '{name}'...")
+    rich_print(f":magnifying_glass_tilted_right: Searching EESSI software stack for '{name}'...")
 
     metadata = load_metadata()
 
     sw_name, entry = search_software(metadata, name)
     if sw_name is None or entry is None:
-        msg = f"Software with name '{name}' not found in the EESSI software catalog."
+        msg = f"Software with name '{name}' not found in the EESSI software stack."
         matches = get_matching_software_names(metadata, name)
         if matches:
             msg += f"\nDid you mean one of: {', '.join(matches)}?"
