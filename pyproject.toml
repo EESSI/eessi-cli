@@ -13,7 +13,7 @@ license = {file = "LICENSE"}
 dynamic = ["version"]
 requires-python = ">=3.9"
 dependencies = [
-    "click>=8.3.2",
+    "click>=8.1.8",
     "rich>=14.0",
     "typer>=0.21",
 ]
