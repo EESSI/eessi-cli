@@ -1,0 +1,252 @@
+# license (SPDX): GPL-2.0-only
+#
+# authors:
+# - Bob Dröge (University of Groningen)
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+import urllib.request
+from typing import Annotated, NoReturn
+
+import typer
+from rich import print as rich_print
+from rich.markup import escape
+
+import eessi
+from eessi.cli.help import help_callback
+
+app = typer.Typer()
+
+# URL to fetch the EESSI software metadata from
+EESSI_API_METADATA_SOFTWARE_JSON = 'https://www.eessi.io/api_data/data/eessi_api_metadata_software.json'
+
+CACHE_DIR_NAME = 'eessi-cli'
+CACHE_FILE_NAME = 'eessi_api_metadata_software.json'
+
+# keep cached metadata for at most 12h, after which we try to fetch fresh data
+CACHE_TTL_SECONDS = 12 * 60 * 60
+
+
+def report_error(msg, exit_code: int = 1) -> NoReturn:
+    """
+    Report error and exit with specified non-zero exit code
+    """
+    rich_print(f"[bold red]{msg}", file=sys.stderr)
+    if exit_code <= 0:
+        raise ValueError(f"Exit code should be positive non-zero integer, got {exit_code}")
+    sys.exit(exit_code)
+
+
+def cache_dir() -> str:
+    """
+    Path to local cache directory, respecting $XDG_CACHE_HOME
+    """
+    xdg_cache_home = os.environ.get('XDG_CACHE_HOME')
+    if xdg_cache_home:
+        return os.path.join(xdg_cache_home, CACHE_DIR_NAME)
+    return os.path.join(os.path.expanduser('~'), '.cache', CACHE_DIR_NAME)
+
+
+def cache_file() -> str:
+    """
+    Path to local cache file for the EESSI software metadata
+    """
+    return os.path.join(cache_dir(), CACHE_FILE_NAME)
+
+
+def fetch_metadata(url: str = EESSI_API_METADATA_SOFTWARE_JSON, timeout: int = 30) -> dict:
+    """
+    Fetch EESSI software metadata from given URL, and parse it as JSON
+    """
+    req = urllib.request.Request(url, headers={'User-Agent': f'eessi-cli/{eessi.__version__}'})
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return json.load(response)
+
+
+def read_cached_metadata(path: str):
+    """
+    Return (data, mtime) if a readable cached copy exists at given path, or (None, None) otherwise
+    """
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return (None, None)
+    try:
+        with open(path, 'r') as fp:
+            return (json.load(fp), mtime)
+    except (OSError, json.JSONDecodeError):
+        return (None, None)
+
+
+def write_cached_metadata(data: dict, path: str):
+    """
+    Cache given EESSI software metadata at given path (best effort)
+    """
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w') as fp:
+            json.dump(data, fp)
+    except OSError:
+        # if we can't write to the cache location, just carry on with the data in memory
+        ...
+
+
+def load_metadata() -> dict:
+    """
+    Load EESSI software metadata, using a local temporary cache if available
+    """
+    path = cache_file()
+    cached_data, cached_mtime = read_cached_metadata(path)
+
+    if cached_data is not None and cached_mtime is not None \
+            and (time.time() - cached_mtime) <= CACHE_TTL_SECONDS:
+        # cached copy is fresh enough
+        return cached_data
+
+    try:
+        data = fetch_metadata()
+    except (OSError, ValueError) as err:
+        if cached_data is not None:
+            rich_print(
+                f":warning: Could not fetch {EESSI_API_METADATA_SOFTWARE_JSON} ({err}). "
+                f"Falling back to cached metadata from {time.ctime(cached_mtime)}."
+            )
+            return cached_data
+        report_error(f"Failed to fetch {EESSI_API_METADATA_SOFTWARE_JSON}: {err}")
+
+    write_cached_metadata(data, path)
+    return data
+
+
+def get_eessi_version(version_entry: dict) -> str | None:
+    """
+    Determine the EESSI version for a given software version entry,
+    based on the EESSI module in its list of required modules
+    """
+    for module in version_entry.get('required_modules', []):
+        if module.get('module_name') == 'EESSI':
+            return module.get('module_version')
+    return None
+
+
+def group_by_eessi_version(entry: dict) -> dict:
+    """
+    Group full module names for all versions of the given software by EESSI version
+    """
+    by_eessi_version = {}
+    for version_entry in entry.get('versions', []):
+        eessi_version = get_eessi_version(version_entry)
+        module_name = version_entry.get('module', {}).get('full_module_name')
+        if eessi_version and module_name:
+            by_eessi_version.setdefault(eessi_version, set()).add(module_name)
+    return by_eessi_version
+
+
+def get_eessi_versions(metadata: dict) -> list[str]:
+    """
+    Get sorted list of EESSI versions known from the metadata
+    """
+    versions = set(metadata.get('architectures_map', {}).keys())
+    for entry in metadata.get('software', {}).values():
+        for version_entry in entry.get('versions', []):
+            eessi_version = get_eessi_version(version_entry)
+            if eessi_version:
+                versions.add(eessi_version)
+    return sorted(versions)
+
+
+def search_software(metadata: dict, name: str):
+    """
+    Search metadata for a software with exact (case-insensitive) name match.
+    Returns (name, entry) if found, or (None, None) otherwise.
+    """
+    for sw_name, entry in metadata.get('software', {}).items():
+        if sw_name.lower() == name.lower():
+            return (sw_name, entry)
+    return (None, None)
+
+
+def get_matching_software_names(metadata: dict, name: str, max_matches: int = 10) -> list[str]:
+    """
+    Get names of software matching the given name (case-insensitive substring match)
+    """
+    matches = [
+        sw_name
+        for sw_name in metadata.get('software', {})
+        if name.lower() in sw_name.lower()
+    ]
+    return sorted(matches)[:max_matches]
+
+
+def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[str]):
+    """
+    Print overview of EESSI versions that contain the given software, with all its versions
+    """
+    by_eessi_version = group_by_eessi_version(entry)
+    found_versions = sorted(by_eessi_version)
+    total = sum(len(modules) for modules in by_eessi_version.values())
+
+    rich_print(
+        f"Found [bold]{escape(sw_name)}[/bold] in {len(found_versions)} of "
+        f"{len(all_eessi_versions)} EESSI versions ({total} module versions):"
+    )
+
+    # flatten description to a single line, and keep it short
+    description = ' '.join((entry.get('description') or '').split())
+    if len(description) > 100:
+        description = description[:97].rstrip() + '...'
+    if description:
+        rich_print(f"  [dim]{escape(description)}[/dim]")
+
+    homepage = entry.get('homepage')
+    if homepage:
+        rich_print(f"  Homepage: {escape(homepage)}")
+
+    rich_print('')
+    for eessi_version in found_versions:
+        modules = sorted(by_eessi_version[eessi_version])
+        n = len(modules)
+        rich_print(f"  [bold]{escape(eessi_version)}[/bold] ({n} version{'s' if n != 1 else ''}):")
+        for module in modules:
+            rich_print(f"    - {escape(module)}")
+
+    missing = [v for v in all_eessi_versions if v not in by_eessi_version]
+    if missing:
+        rich_print(f"  [yellow]Not available in EESSI version(s): {escape(', '.join(missing))}[/yellow]")
+
+
+@app.command()
+def find(
+    name: Annotated[str, typer.Argument(help="Name of the software to look for")],
+    help: bool = typer.Option(
+        None,  # default value
+        "-h",
+        "--help",
+        help="Show this message and exit.",
+        callback=help_callback,
+        is_eager=True,
+    ),
+):
+    """
+    Find software in EESSI versions
+    """
+    if not name:
+        report_error("Name of the software to look for is not specified, which is required!")
+
+    rich_print(f":magnifying_glass_tilted_right: Searching EESSI software catalog for '{name}'...")
+
+    metadata = load_metadata()
+
+    sw_name, entry = search_software(metadata, name)
+    if sw_name is None or entry is None:
+        msg = f"Software with name '{name}' not found in the EESSI software catalog."
+        matches = get_matching_software_names(metadata, name)
+        if matches:
+            msg += f"\nDid you mean one of: {', '.join(matches)}?"
+        report_error(msg)
+
+    print_software_overview(sw_name, entry, get_eessi_versions(metadata))
