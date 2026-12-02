@@ -1,0 +1,219 @@
+import json
+import os
+import time
+import urllib.error
+
+import pytest
+
+import eessi.cli.find
+from eessi.cli.find import (
+    cache_dir,
+    get_eessi_version,
+    get_eessi_versions,
+    get_matching_software_names,
+    group_by_eessi_version,
+    load_metadata,
+    search_software,
+)
+
+
+METADATA = {
+    'architectures_map': {'2023.06': {}, '2025.06': {}},
+    'software': {
+        'GROMACS': {
+            'description': 'Molecular dynamics simulation program',
+            'homepage': 'https://www.gromacs.org',
+            'versions': [
+                {
+                    'module': {'full_module_name': 'GROMACS/2024.4-foss-2023b'},
+                    'required_modules': [
+                        {'module_name': 'EESSI', 'module_version': '2023.06'},
+                        {'module_name': 'GCC', 'module_version': '13.2.0'},
+                    ],
+                },
+                {
+                    'module': {'full_module_name': 'GROMACS/2025.4-foss-2025b'},
+                    'required_modules': [
+                        {'module_name': 'EESSI', 'module_version': '2025.06'},
+                    ],
+                },
+            ],
+        },
+        'OpenMPI': {
+            'description': 'MPI implementation',
+            'homepage': 'https://www.open-mpi.org',
+            'versions': [
+                {
+                    'module': {'full_module_name': 'OpenMPI/4.1.6-GCC-13.2.0'},
+                    'required_modules': [
+                        {'module_name': 'EESSI', 'module_version': '2023.06'},
+                    ],
+                },
+            ],
+        },
+    },
+}
+
+
+def write_cached_metadata(data, path):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'w') as fp:
+        json.dump(data, fp)
+
+
+def make_cache_stale(path):
+    old_time = time.time() - 2 * eessi.cli.find.CACHE_TTL_SECONDS
+    os.utime(path, (old_time, old_time))
+
+
+def test_cache_dir(monkeypatch):
+    """
+    Tests for cache_dir
+    """
+    monkeypatch.setenv('XDG_CACHE_HOME', '/tmp/mycache')
+    assert cache_dir() == os.path.join('/tmp/mycache', 'eessi-cli')
+
+    monkeypatch.delenv('XDG_CACHE_HOME', raising=False)
+    monkeypatch.setenv('HOME', '/home/test')
+    assert cache_dir() == os.path.join('/home/test', '.cache', 'eessi-cli')
+
+
+def test_get_eessi_version():
+    """
+    Tests for get_eessi_version
+    """
+    version_entry = {
+        'required_modules': [
+            {'module_name': 'GCC', 'module_version': '13.2.0'},
+            {'module_name': 'EESSI', 'module_version': '2025.06'},
+        ],
+    }
+    assert get_eessi_version(version_entry) == '2025.06'
+
+    # no EESSI module in list of required modules
+    assert get_eessi_version({'required_modules': []}) is None
+    assert get_eessi_version({}) is None
+
+
+def test_group_by_eessi_version():
+    """
+    Tests for group_by_eessi_version
+    """
+    res = group_by_eessi_version(METADATA['software']['GROMACS'])
+    assert res == {
+        '2023.06': {'GROMACS/2024.4-foss-2023b'},
+        '2025.06': {'GROMACS/2025.4-foss-2025b'},
+    }
+
+
+def test_get_eessi_versions():
+    """
+    Tests for get_eessi_versions
+    """
+    assert get_eessi_versions(METADATA) == ['2023.06', '2025.06']
+
+    # EESSI versions found in software entries but not in architectures_map are included as well
+    metadata = {
+        'architectures_map': {'2023.06': {}},
+        'software': {
+            'SomeSw': {
+                'versions': [
+                    {
+                        'module': {'full_module_name': 'SomeSw/1.0'},
+                        'required_modules': [{'module_name': 'EESSI', 'module_version': '2025.06'}],
+                    },
+                ],
+            },
+        },
+    }
+    assert get_eessi_versions(metadata) == ['2023.06', '2025.06']
+
+
+def test_search_software():
+    """
+    Tests for search_software
+    """
+    sw_name, entry = search_software(METADATA, 'GROMACS')
+    assert sw_name == 'GROMACS'
+    assert entry == METADATA['software']['GROMACS']
+
+    # name matching is case-insensitive
+    sw_name, entry = search_software(METADATA, 'gromacs')
+    assert sw_name == 'GROMACS'
+    assert entry == METADATA['software']['GROMACS']
+
+    # no exact match
+    assert search_software(METADATA, 'nosuchsoftware') == (None, None)
+
+
+def test_get_matching_software_names():
+    """
+    Tests for get_matching_software_names
+    """
+    assert get_matching_software_names(METADATA, 'gromacs') == ['GROMACS']
+    assert get_matching_software_names(METADATA, 'MPI') == ['OpenMPI']
+    assert get_matching_software_names(METADATA, 'nomatch') == []
+
+
+def test_load_metadata_fresh_cache(monkeypatch, tmp_path):
+    """
+    Tests for load_metadata with fresh cache, no fetching should take place
+    """
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
+    cached = {'software': {'CachedSw': {'versions': []}}}
+    write_cached_metadata(cached, eessi.cli.find.cache_file())
+
+    def fail_fetch(*args, **kwargs):
+        raise AssertionError('fetch_metadata should not have been called')
+
+    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', fail_fetch)
+    assert load_metadata() == cached
+
+
+def test_load_metadata_stale_cache_fetches(monkeypatch, tmp_path):
+    """
+    Tests for load_metadata with stale cache, fresh data should be fetched and cached
+    """
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
+    path = eessi.cli.find.cache_file()
+    write_cached_metadata({'software': {}}, path)
+    make_cache_stale(path)
+
+    fresh = {'software': {'FreshSw': {'versions': []}}}
+    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', lambda *args, **kwargs: fresh)
+    assert load_metadata() == fresh
+
+    # cache is updated with the fresh data
+    with open(path) as fp:
+        assert json.load(fp) == fresh
+
+
+def test_load_metadata_fallback_stale_cache_on_fetch_failure(monkeypatch, tmp_path):
+    """
+    Tests for load_metadata falling back to stale cache if fetching fails
+    """
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
+    cached = {'software': {'CachedSw': {'versions': []}}}
+    path = eessi.cli.find.cache_file()
+    write_cached_metadata(cached, path)
+    make_cache_stale(path)
+
+    def fail_fetch(*args, **kwargs):
+        raise urllib.error.URLError('could not connect to server')
+
+    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', fail_fetch)
+    assert load_metadata() == cached
+
+
+def test_load_metadata_error_without_cache_on_fetch_failure(monkeypatch, tmp_path):
+    """
+    Tests for load_metadata erroring out when there is no cache and fetching fails
+    """
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
+
+    def fail_fetch(*args, **kwargs):
+        raise urllib.error.URLError('could not connect to server')
+
+    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', fail_fetch)
+    with pytest.raises(SystemExit):
+        load_metadata()
