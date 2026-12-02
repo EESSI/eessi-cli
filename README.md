@@ -4,7 +4,7 @@
 
 * Website: https://eessi.io
 * Documentation: https://eessi.io/docs
-* GitHub: https:/github.com/EESSI
+* GitHub: https://github.com/EESSI
 
 
 ## Installation
