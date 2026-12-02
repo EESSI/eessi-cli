@@ -80,6 +80,46 @@ eessi check
         ℹ Client profile:  UNKNOWN
 ```
 
+### `find` subcommand
+
+Look up software in the EESSI software stack, across all EESSI versions
+
+```shell
+eessi find GROMACS
+```
+
+The software metadata is fetched from the EESSI API Data at https://www.eessi.io/api_data/data/eessi_api_metadata_software.json
+and cached temporarily in `~/.cache/eessi-cli` (or `$XDG_CACHE_HOME/eessi-cli`) for 6 hours,
+so no network access is needed for repeated lookups within that period.
+
+Example output:
+```
+🔎 Searching EESSI software catalog for 'GROMACS'...
+Found GROMACS in 3 of 3 EESSI versions (13 module versions):
+  GROMACS is a versatile package to perform molecular dynamics, i.e. simulate the Newtonian equatio...
+  Homepage: https://www.gromacs.org
+
+  2023.06 (5 versions):
+    - GROMACS/2024.1-foss-2023b
+    - GROMACS/2024.3-foss-2023b
+    - GROMACS/2024.3-foss-2023b-PLUMED-2.9.2
+    - GROMACS/2024.4-foss-2023b
+    - GROMACS/2024.4-foss-2023b-CUDA-12.4.0
+  2025.06 (7 versions):
+    ...
+  2026.06 (1 version):
+    - GROMACS/2026.3-foss-2026.1-CUDA-13.3.0
+```
+
+If the software is not found, an error is reported (exit code 1),
+with a "did you mean?" suggestion in case of a typo:
+```
+eessi find torch
+🔎 Searching EESSI software catalog for 'torch'...
+Software with name 'torch' not found in the EESSI software catalog.
+Did you mean one of: PyTorch, torchvision?
+```
+
 ### `init` subcommand
 
 Initialize shell environment for using EESSI
