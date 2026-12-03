@@ -34,9 +34,10 @@ CACHE_FILE_NAME = 'eessi_api_metadata_software.json'
 # keep cached metadata for at most 12h, after which we try to fetch fresh data
 CACHE_TTL_SECONDS = 12 * 60 * 60
 
-# canonical display order for the human-readable CPU family names,
+# canonical display order for the human-readable CPU family and GPU vendor names,
 # same order as on https://www.eessi.io/docs/available_software/
 CPU_FAMILY_ORDER = ['AMD', 'Intel', 'Arm', 'RISC-V']
+GPU_VENDOR_ORDER = ['AMD', 'NVIDIA']
 
 
 def report_error(msg, exit_code: int = 1) -> NoReturn:
@@ -236,7 +237,7 @@ def get_gpu_vendors(entry: dict) -> list[str]:
                 vendor = map_gpu_target_to_vendor(target)
                 if vendor is not None:
                     vendors.add(vendor)
-    return list(vendors)
+    return [name for name in GPU_VENDOR_ORDER if name in vendors]
 
 
 def software_docs_url(sw_name: str) -> str:
