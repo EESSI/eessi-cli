@@ -15,6 +15,7 @@ from eessi.cli.find import (
     group_by_eessi_version,
     load_metadata,
     search_software,
+    shorten_description,
     software_docs_url,
 )
 
@@ -95,6 +96,24 @@ def test_get_arch_families():
     assert get_arch_families({'versions': [{}]}) == []
     # empty cpu_arch
     assert get_arch_families({'versions': [{'cpu_arch': []}]}) == []
+
+
+def test_shorten_description():
+    """
+    Tests for shorten_description
+    """
+    # short descriptions are only flattened to a single line
+    assert shorten_description('A  short\ndescription') == 'A short description'
+
+    # a description exactly at the max length is not truncated
+    assert shorten_description('x' * 200) == 'x' * 200
+
+    # long descriptions are truncated at a word boundary, with '...' appended
+    words = ' '.join(f'w{i:02d}' for i in range(70))
+    assert shorten_description(words) == ' '.join(f'w{i:02d}' for i in range(50)) + '...'
+
+    # a single word longer than the max length is cut at the max length
+    assert shorten_description('x' * 250) == 'x' * 200 + '...'
 
 
 def test_software_docs_url():
