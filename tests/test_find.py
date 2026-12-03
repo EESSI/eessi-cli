@@ -8,6 +8,7 @@ import pytest
 import eessi.cli.find
 from eessi.cli.find import (
     cache_dir,
+    get_arch_families,
     get_eessi_version,
     get_eessi_versions,
     get_matching_software_names,
@@ -26,6 +27,7 @@ METADATA = {
             'versions': [
                 {
                     'module': {'full_module_name': 'GROMACS/2024.4-foss-2023b'},
+                    'cpu_arch': ['x86_64/amd/zen4', 'aarch64/neoverse_v1'],
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2023.06'},
                         {'module_name': 'GCC', 'module_version': '13.2.0'},
@@ -33,6 +35,7 @@ METADATA = {
                 },
                 {
                     'module': {'full_module_name': 'GROMACS/2025.4-foss-2025b'},
+                    'cpu_arch': ['x86_64/amd/zen5', 'aarch64/a64fx', 'riscv64/generic'],
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2025.06'},
                     ],
@@ -45,6 +48,7 @@ METADATA = {
             'versions': [
                 {
                     'module': {'full_module_name': 'OpenMPI/4.1.6-GCC-13.2.0'},
+                    'cpu_arch': ['x86_64/generic'],
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2023.06'},
                     ],
@@ -76,6 +80,20 @@ def test_cache_dir(monkeypatch):
     monkeypatch.delenv('XDG_CACHE_HOME', raising=False)
     monkeypatch.setenv('HOME', '/home/test')
     assert cache_dir() == os.path.join('/home/test', '.cache', 'eessi-cli')
+
+
+def test_get_arch_families():
+    """
+    Tests for get_arch_families
+    """
+    # families are the first component of each full architecture name, deduplicated over all versions
+    assert get_arch_families(METADATA['software']['GROMACS']) == ['aarch64', 'riscv64', 'x86_64']
+    assert get_arch_families(METADATA['software']['OpenMPI']) == ['x86_64']
+
+    # no cpu_arch info at all
+    assert get_arch_families({'versions': [{}]}) == []
+    # empty cpu_arch
+    assert get_arch_families({'versions': [{'cpu_arch': []}]}) == []
 
 
 def test_get_eessi_version():
