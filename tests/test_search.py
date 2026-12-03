@@ -16,6 +16,8 @@ from eessi.cli.search import (
     get_matching_software_names,
     group_by_eessi_version,
     load_metadata,
+    map_cpu_arch_to_family,
+    map_gpu_target_to_vendor,
     search_software,
     shorten_description,
     software_docs_url,
@@ -32,7 +34,7 @@ METADATA = {
                 {
                     'module': {'full_module_name': 'GROMACS/2024.4-foss-2023b'},
                     'cpu_arch': ['x86_64/amd/zen4', 'aarch64/neoverse_v1'],
-                    'gpu_arch': {'x86_64/amd/zen4': ['nvidia/cc80', 'nvidia/cc90']},
+                    'gpu_arch': {'x86_64/amd/zen4': ['nvidia/cc80', 'nvidia/cc90', 'amd/gfx908']},
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2023.06'},
                         {'module_name': 'GCC', 'module_version': '13.2.0'},
@@ -40,7 +42,7 @@ METADATA = {
                 },
                 {
                     'module': {'full_module_name': 'GROMACS/2025.4-foss-2025b'},
-                    'cpu_arch': ['x86_64/amd/zen5', 'aarch64/a64fx', 'riscv64/generic'],
+                    'cpu_arch': ['x86_64/amd/zen5', 'x86_64/intel/sapphirerapids', 'aarch64/a64fx', 'riscv64/generic'],
                     'gpu_arch': {},
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2025.06'},
@@ -88,13 +90,35 @@ def test_cache_dir(monkeypatch):
     assert cache_dir() == os.path.join('/home/test', '.cache', 'eessi-cli')
 
 
+def test_map_cpu_arch_to_family():
+    """
+    Tests for map_cpu_arch_to_family
+    """
+    assert map_cpu_arch_to_family('x86_64/amd/zen4') == 'AMD'
+    assert map_cpu_arch_to_family('x86_64/intel/sapphirerapids') == 'Intel'
+    # x86_64/generic (and other x86_64 targets) are not listed
+    assert map_cpu_arch_to_family('x86_64/generic') is None
+    assert map_cpu_arch_to_family('x86_64') is None
+    assert map_cpu_arch_to_family('aarch64/a64fx') == 'Arm'
+    assert map_cpu_arch_to_family('aarch64/neoverse_v1') == 'Arm'
+    assert map_cpu_arch_to_family('riscv64/generic') == 'RISC-V'
+    # other architecture families are returned as-is
+    assert map_cpu_arch_to_family('powerpc64le/generic') == 'powerpc64le'
+
+
 def test_get_cpu_arch_families():
     """
     Tests for get_cpu_arch_families
     """
-    # families are the first component of each full architecture name, deduplicated over all versions
-    assert get_cpu_arch_families(METADATA['software']['GROMACS']) == ['aarch64', 'riscv64', 'x86_64']
-    assert get_cpu_arch_families(METADATA['software']['OpenMPI']) == ['x86_64']
+    # CPU arch targets are mapped to human-readable family names,
+    # deduplicated over all versions and in canonical order
+    assert get_cpu_arch_families(METADATA['software']['GROMACS']) == ['AMD', 'Intel', 'Arm', 'RISC-V']
+    # x86_64/generic is ignored, so no families are left
+    assert get_cpu_arch_families(METADATA['software']['OpenMPI']) == []
+
+    # families without a canonical position (e.g. new architectures) are listed after them, in sorted order
+    entry = {'versions': [{'cpu_arch': ['x86_64/amd/zen4', 'powerpc64le/generic']}]}
+    assert get_cpu_arch_families(entry) == ['AMD', 'powerpc64le']
 
     # no cpu_arch info at all
     assert get_cpu_arch_families({'versions': [{}]}) == []
@@ -132,11 +156,21 @@ def test_get_gpu_module_names():
     assert get_gpu_module_names({'versions': [{'gpu_arch': {}}]}) == set()
 
 
+def test_map_gpu_target_to_vendor():
+    """
+    Tests for map_gpu_target_to_vendor
+    """
+    assert map_gpu_target_to_vendor('nvidia/cc80') == 'NVIDIA'
+    assert map_gpu_target_to_vendor('amd/gfx908') == 'AMD'
+    # unknown vendors are not listed
+    assert map_gpu_target_to_vendor('qualcomm/cc70') is None
+
+
 def test_get_gpu_vendors():
     """
     Tests for get_gpu_vendors
     """
-    assert get_gpu_vendors(METADATA['software']['GROMACS']) == ['nvidia']
+    assert get_gpu_vendors(METADATA['software']['GROMACS']) == ['NVIDIA', 'AMD']
     # no gpu_arch key at all
     assert get_gpu_vendors(METADATA['software']['OpenMPI']) == []
     # empty gpu_arch

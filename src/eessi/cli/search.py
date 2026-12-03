@@ -34,6 +34,10 @@ CACHE_FILE_NAME = 'eessi_api_metadata_software.json'
 # keep cached metadata for at most 12h, after which we try to fetch fresh data
 CACHE_TTL_SECONDS = 12 * 60 * 60
 
+# canonical display order for the human-readable CPU family and GPU vendor names
+CPU_FAMILY_ORDER = ['AMD', 'Intel', 'Arm', 'RISC-V']
+GPU_VENDOR_ORDER = ['NVIDIA', 'AMD']
+
 
 def report_error(msg, exit_code: int = 1) -> NoReturn:
     """
@@ -163,17 +167,39 @@ def get_eessi_versions(metadata: dict) -> list[str]:
     return sorted(versions)
 
 
+def map_cpu_arch_to_family(arch: str) -> str | None:
+    """
+    Map a single CPU architecture target (e.g. 'x86_64/amd/zen4', 'aarch64/a64fx')
+    to a human-readable CPU family name (e.g. 'AMD', 'Arm'), or None if it should
+    not be listed (e.g. 'x86_64/generic'); other architecture families
+    (e.g. 'powerpc64le') are returned as-is
+    """
+    parts = arch.split('/')
+    arch_family = parts[0]
+    if arch_family == 'x86_64':
+        return {'amd': 'AMD', 'intel': 'Intel'}.get(parts[1] if len(parts) > 1 else '')
+    if arch_family == 'aarch64':
+        return 'Arm'
+    if arch_family == 'riscv64':
+        return 'RISC-V'
+    return arch_family
+
+
 def get_cpu_arch_families(entry: dict) -> list[str]:
     """
-    Get sorted list of CPU architecture families (e.g. x86_64, aarch64, riscv64)
+    Get the human-readable CPU family names (e.g. AMD, Intel, Arm, RISC-V)
     the given software is available on, based on the 'cpu_arch' in its version entries
     """
     families = set()
     for version_entry in entry.get('versions', []):
         for arch in version_entry.get('cpu_arch', []):
             if arch:
-                families.add(arch.split('/')[0])
-    return sorted(families)
+                family = map_cpu_arch_to_family(arch)
+                if family is not None:
+                    families.add(family)
+    ordered = [name for name in CPU_FAMILY_ORDER if name in families]
+    # families without a canonical position (e.g. new architectures) follow, in sorted order
+    return ordered + sorted(families - set(ordered))
 
 
 def get_gpu_module_names(entry: dict) -> set[str]:
@@ -190,17 +216,27 @@ def get_gpu_module_names(entry: dict) -> set[str]:
     return gpu_modules
 
 
+def map_gpu_target_to_vendor(target: str) -> str | None:
+    """
+    Map a single GPU target (e.g. 'nvidia/cc80', 'amd/gfx908') to a
+    human-readable GPU vendor name (e.g. 'NVIDIA', 'AMD'), or None if unknown
+    """
+    return {'nvidia': 'NVIDIA', 'amd': 'AMD'}.get(target.split('/')[0])
+
+
 def get_gpu_vendors(entry: dict) -> list[str]:
     """
-    Get sorted list of GPU vendors (e.g. nvidia, amd) the given software supports,
-    based on the 'gpu_arch' in its version entries
+    Get the human-readable GPU vendor names (e.g. NVIDIA, AMD) the given
+    software supports, based on the 'gpu_arch' in its version entries
     """
     vendors = set()
     for version_entry in entry.get('versions', []):
         for targets in version_entry.get('gpu_arch', {}).values():
             for target in targets:
-                vendors.add(target.split('/')[0])
-    return sorted(vendors)
+                vendor = map_gpu_target_to_vendor(target)
+                if vendor is not None:
+                    vendors.add(vendor)
+    return [name for name in GPU_VENDOR_ORDER if name in vendors]
 
 
 def software_docs_url(sw_name: str) -> str:
@@ -270,11 +306,11 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
 
     cpu_arch_families = get_cpu_arch_families(entry)
     if cpu_arch_families:
-        rich_print(f"  Supported CPU architectures: {escape(', '.join(cpu_arch_families))}")
+        rich_print(f"  Supported CPU families: {escape(', '.join(cpu_arch_families))}")
 
     gpu_vendors = get_gpu_vendors(entry)
     if gpu_vendors:
-        rich_print(f"  Supported GPU architectures: {escape(', '.join(vendor.upper() for vendor in gpu_vendors))}")
+        rich_print(f"  Supported GPU families: {escape(', '.join(gpu_vendors))}")
 
     rich_print('')
     for eessi_version in found_versions:
