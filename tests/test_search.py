@@ -8,10 +8,11 @@ import pytest
 import eessi.cli.search
 from eessi.cli.search import (
     cache_dir,
-    get_arch_families,
+    get_cpu_arch_families,
     get_eessi_version,
     get_eessi_versions,
     get_gpu_module_names,
+    get_gpu_vendors,
     get_matching_software_names,
     group_by_eessi_version,
     load_metadata,
@@ -87,18 +88,18 @@ def test_cache_dir(monkeypatch):
     assert cache_dir() == os.path.join('/home/test', '.cache', 'eessi-cli')
 
 
-def test_get_arch_families():
+def test_get_cpu_arch_families():
     """
-    Tests for get_arch_families
+    Tests for get_cpu_arch_families
     """
     # families are the first component of each full architecture name, deduplicated over all versions
-    assert get_arch_families(METADATA['software']['GROMACS']) == ['aarch64', 'riscv64', 'x86_64']
-    assert get_arch_families(METADATA['software']['OpenMPI']) == ['x86_64']
+    assert get_cpu_arch_families(METADATA['software']['GROMACS']) == ['aarch64', 'riscv64', 'x86_64']
+    assert get_cpu_arch_families(METADATA['software']['OpenMPI']) == ['x86_64']
 
     # no cpu_arch info at all
-    assert get_arch_families({'versions': [{}]}) == []
+    assert get_cpu_arch_families({'versions': [{}]}) == []
     # empty cpu_arch
-    assert get_arch_families({'versions': [{'cpu_arch': []}]}) == []
+    assert get_cpu_arch_families({'versions': [{'cpu_arch': []}]}) == []
 
 
 def test_shorten_description():
@@ -129,6 +130,17 @@ def test_get_gpu_module_names():
     assert get_gpu_module_names(METADATA['software']['OpenMPI']) == set()
     # empty gpu_arch
     assert get_gpu_module_names({'versions': [{'gpu_arch': {}}]}) == set()
+
+
+def test_get_gpu_vendors():
+    """
+    Tests for get_gpu_vendors
+    """
+    assert get_gpu_vendors(METADATA['software']['GROMACS']) == ['nvidia']
+    # no gpu_arch key at all
+    assert get_gpu_vendors(METADATA['software']['OpenMPI']) == []
+    # empty gpu_arch
+    assert get_gpu_vendors({'versions': [{'gpu_arch': {}}]}) == []
 
 
 def test_software_docs_url():

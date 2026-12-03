@@ -163,7 +163,7 @@ def get_eessi_versions(metadata: dict) -> list[str]:
     return sorted(versions)
 
 
-def get_arch_families(entry: dict) -> list[str]:
+def get_cpu_arch_families(entry: dict) -> list[str]:
     """
     Get sorted list of CPU architecture families (e.g. x86_64, aarch64, riscv64)
     the given software is available on, based on the 'cpu_arch' in its version entries
@@ -188,6 +188,19 @@ def get_gpu_module_names(entry: dict) -> set[str]:
             if module_name:
                 gpu_modules.add(module_name)
     return gpu_modules
+
+
+def get_gpu_vendors(entry: dict) -> list[str]:
+    """
+    Get sorted list of GPU vendors (e.g. nvidia, amd) the given software supports,
+    based on the 'gpu_arch' in its version entries
+    """
+    vendors = set()
+    for version_entry in entry.get('versions', []):
+        for targets in version_entry.get('gpu_arch', {}).values():
+            for target in targets:
+                vendors.add(target.split('/')[0])
+    return sorted(vendors)
 
 
 def software_docs_url(sw_name: str) -> str:
@@ -255,9 +268,13 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
 
     rich_print(f"  More details: {escape(software_docs_url(sw_name))}")
 
-    arch_families = get_arch_families(entry)
-    if arch_families:
-        rich_print(f"  Supported architectures: {escape(', '.join(arch_families))}")
+    cpu_arch_families = get_cpu_arch_families(entry)
+    if cpu_arch_families:
+        rich_print(f"  Supported CPU architectures: {escape(', '.join(cpu_arch_families))}")
+
+    gpu_vendors = get_gpu_vendors(entry)
+    if gpu_vendors:
+        rich_print(f"  Supported GPU architectures: {escape(', '.join(vendor.upper() for vendor in gpu_vendors))}")
 
     rich_print('')
     for eessi_version in found_versions:
