@@ -248,7 +248,7 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
     for eessi_version in found_versions:
         modules = sorted(by_eessi_version[eessi_version])
         n = len(modules)
-        rich_print(f"  [bold]{escape(eessi_version)}[/bold] ({n} version{'s' if n != 1 else ''}):")
+        rich_print(f"  [bold]EESSI/{escape(eessi_version)}[/bold] ({n} version{'s' if n != 1 else ''}):")
         for module in modules:
             rich_print(f"    - {escape(module)}")
 
