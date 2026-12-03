@@ -11,6 +11,7 @@ from eessi.cli.search import (
     get_arch_families,
     get_eessi_version,
     get_eessi_versions,
+    get_gpu_module_names,
     get_matching_software_names,
     group_by_eessi_version,
     load_metadata,
@@ -30,6 +31,7 @@ METADATA = {
                 {
                     'module': {'full_module_name': 'GROMACS/2024.4-foss-2023b'},
                     'cpu_arch': ['x86_64/amd/zen4', 'aarch64/neoverse_v1'],
+                    'gpu_arch': {'x86_64/amd/zen4': ['nvidia/cc80', 'nvidia/cc90']},
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2023.06'},
                         {'module_name': 'GCC', 'module_version': '13.2.0'},
@@ -38,6 +40,7 @@ METADATA = {
                 {
                     'module': {'full_module_name': 'GROMACS/2025.4-foss-2025b'},
                     'cpu_arch': ['x86_64/amd/zen5', 'aarch64/a64fx', 'riscv64/generic'],
+                    'gpu_arch': {},
                     'required_modules': [
                         {'module_name': 'EESSI', 'module_version': '2025.06'},
                     ],
@@ -114,6 +117,18 @@ def test_shorten_description():
 
     # a single word longer than the max length is cut at the max length
     assert shorten_description('x' * 250) == 'x' * 200 + '...'
+
+
+def test_get_gpu_module_names():
+    """
+    Tests for get_gpu_module_names
+    """
+    # only versions with a non-empty gpu_arch are considered GPU-enabled
+    assert get_gpu_module_names(METADATA['software']['GROMACS']) == {'GROMACS/2024.4-foss-2023b'}
+    # no gpu_arch key at all
+    assert get_gpu_module_names(METADATA['software']['OpenMPI']) == set()
+    # empty gpu_arch
+    assert get_gpu_module_names({'versions': [{'gpu_arch': {}}]}) == set()
 
 
 def test_software_docs_url():
