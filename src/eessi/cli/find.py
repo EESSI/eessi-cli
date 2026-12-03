@@ -159,6 +159,19 @@ def get_eessi_versions(metadata: dict) -> list[str]:
     return sorted(versions)
 
 
+def get_arch_families(entry: dict) -> list[str]:
+    """
+    Get sorted list of CPU architecture families (e.g. x86_64, aarch64, riscv64)
+    the given software is available on, based on the 'cpu_arch' in its version entries
+    """
+    families = set()
+    for version_entry in entry.get('versions', []):
+        for arch in version_entry.get('cpu_arch', []):
+            if arch:
+                families.add(arch.split('/')[0])
+    return sorted(families)
+
+
 def search_software(metadata: dict, name: str):
     """
     Search metadata for a software with exact (case-insensitive) name match.
@@ -205,6 +218,10 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
     homepage = entry.get('homepage')
     if homepage:
         rich_print(f"  Homepage: {escape(homepage)}")
+
+    arch_families = get_arch_families(entry)
+    if arch_families:
+        rich_print(f"  Supported architectures: {escape(', '.join(arch_families))}")
 
     rich_print('')
     for eessi_version in found_versions:
