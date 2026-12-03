@@ -84,8 +84,8 @@ jobs:
         grep 'Path to client cache directory: /var/lib/cvmfs/shared' check.out
         grep 'Client cache quota limit: [0-9.]\+ GiB' check.out
         grep 'Cache Usage:  [0-9]\+k / [0-9]\+k' check.out
-        grep 'http://aws-eu-central-s1.eessi.science/cvmfs/software.eessi.io' check.out
-        grep 'http://cvmfs-ext.gridpp.rl.ac.uk:8000/cvmfs/software.eessi.io' check.out
+        grep 'http://s1eessieu1-cvmfs.openhtc.io/cvmfs/software.eessi.io' check.out
+        grep 'http://s1ral-cvmfs.openhtc.io/cvmfs/software.eessi.io' check.out
         grep 'WARNING Proxy servers: DIRECT (not recommended' check.out
         grep 'GeoAPI enabled: yes' check.out
         grep 'Client profile: single' check.out
