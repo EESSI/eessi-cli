@@ -15,6 +15,7 @@ from eessi.cli.find import (
     group_by_eessi_version,
     load_metadata,
     search_software,
+    software_docs_url,
 )
 
 
@@ -94,6 +95,20 @@ def test_get_arch_families():
     assert get_arch_families({'versions': [{}]}) == []
     # empty cpu_arch
     assert get_arch_families({'versions': [{'cpu_arch': []}]}) == []
+
+
+def test_software_docs_url():
+    """
+    Tests for software_docs_url
+    """
+    assert software_docs_url('GROMACS') == 'https://www.eessi.io/docs/available_software/detail/GROMACS/'
+
+    # names with dots or dashes are preserved as-is
+    assert software_docs_url('Boost.MPI') == 'https://www.eessi.io/docs/available_software/detail/Boost.MPI/'
+    assert software_docs_url('2decomp-fft') == 'https://www.eessi.io/docs/available_software/detail/2decomp-fft/'
+
+    # special characters are quoted
+    assert software_docs_url('Foo Bar') == 'https://www.eessi.io/docs/available_software/detail/Foo%20Bar/'
 
 
 def test_get_eessi_version():
