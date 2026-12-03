@@ -106,11 +106,11 @@ Found GROMACS in 3 of 3 EESSI versions (13 module versions):
     - GROMACS/2024.3-foss-2023b
     - GROMACS/2024.3-foss-2023b-PLUMED-2.9.2
     - GROMACS/2024.4-foss-2023b
-    - GROMACS/2024.4-foss-2023b-CUDA-12.4.0
+    - GROMACS/2024.4-foss-2023b-CUDA-12.4.0 (GPU)
   EESSI/2025.06 (7 versions):
     ...
   EESSI/2026.06 (1 version):
-    - GROMACS/2026.3-foss-2026.1-CUDA-13.3.0
+    - GROMACS/2026.3-foss-2026.1-CUDA-13.3.0 (GPU)
 ```
 
 If the software is not found, an error is reported (exit code 1),
