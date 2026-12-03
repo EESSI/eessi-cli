@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import time
+import urllib.parse
 import urllib.request
 from typing import Annotated, NoReturn
 
@@ -23,6 +24,9 @@ app = typer.Typer()
 
 # URL to fetch the EESSI software metadata from
 EESSI_API_METADATA_SOFTWARE_JSON = 'https://www.eessi.io/api_data/data/eessi_api_metadata_software.json'
+
+# URL prefix for the available software pages in the EESSI documentation
+EESSI_DOCS_SOFTWARE_PAGE_URL = 'https://www.eessi.io/docs/available_software/detail/'
 
 CACHE_DIR_NAME = 'eessi-cli'
 CACHE_FILE_NAME = 'eessi_api_metadata_software.json'
@@ -172,6 +176,13 @@ def get_arch_families(entry: dict) -> list[str]:
     return sorted(families)
 
 
+def software_docs_url(sw_name: str) -> str:
+    """
+    URL of the available software page in the EESSI documentation for the given software
+    """
+    return f"{EESSI_DOCS_SOFTWARE_PAGE_URL}{urllib.parse.quote(sw_name)}/"
+
+
 def search_software(metadata: dict, name: str):
     """
     Search metadata for a software with exact (case-insensitive) name match.
@@ -218,6 +229,8 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
     homepage = entry.get('homepage')
     if homepage:
         rich_print(f"  Homepage: {escape(homepage)}")
+
+    rich_print(f"  More details: {escape(software_docs_url(sw_name))}")
 
     arch_families = get_arch_families(entry)
     if arch_families:
