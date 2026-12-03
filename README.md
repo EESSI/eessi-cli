@@ -98,6 +98,7 @@ Example output:
 Found GROMACS in 3 of 3 EESSI versions (13 module versions):
   GROMACS is a versatile package to perform molecular dynamics, i.e. simulate the Newtonian equatio...
   Homepage: https://www.gromacs.org
+  Supported architectures: aarch64, x86_64
 
   2023.06 (5 versions):
     - GROMACS/2024.1-foss-2023b
