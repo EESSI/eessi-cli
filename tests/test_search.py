@@ -5,8 +5,8 @@ import urllib.error
 
 import pytest
 
-import eessi.cli.find
-from eessi.cli.find import (
+import eessi.cli.search
+from eessi.cli.search import (
     cache_dir,
     get_arch_families,
     get_eessi_version,
@@ -68,7 +68,7 @@ def write_cached_metadata(data, path):
 
 
 def make_cache_stale(path):
-    old_time = time.time() - 2 * eessi.cli.find.CACHE_TTL_SECONDS
+    old_time = time.time() - 2 * eessi.cli.search.CACHE_TTL_SECONDS
     os.utime(path, (old_time, old_time))
 
 
@@ -213,12 +213,12 @@ def test_load_metadata_fresh_cache(monkeypatch, tmp_path):
     """
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
     cached = {'software': {'CachedSw': {'versions': []}}}
-    write_cached_metadata(cached, eessi.cli.find.cache_file())
+    write_cached_metadata(cached, eessi.cli.search.cache_file())
 
     def fail_fetch(*args, **kwargs):
         raise AssertionError('fetch_metadata should not have been called')
 
-    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', fail_fetch)
+    monkeypatch.setattr(eessi.cli.search, 'fetch_metadata', fail_fetch)
     assert load_metadata() == cached
 
 
@@ -227,12 +227,12 @@ def test_load_metadata_stale_cache_fetches(monkeypatch, tmp_path):
     Tests for load_metadata with stale cache, fresh data should be fetched and cached
     """
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
-    path = eessi.cli.find.cache_file()
+    path = eessi.cli.search.cache_file()
     write_cached_metadata({'software': {}}, path)
     make_cache_stale(path)
 
     fresh = {'software': {'FreshSw': {'versions': []}}}
-    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', lambda *args, **kwargs: fresh)
+    monkeypatch.setattr(eessi.cli.search, 'fetch_metadata', lambda *args, **kwargs: fresh)
     assert load_metadata() == fresh
 
     # cache is updated with the fresh data
@@ -246,14 +246,14 @@ def test_load_metadata_fallback_stale_cache_on_fetch_failure(monkeypatch, tmp_pa
     """
     monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path))
     cached = {'software': {'CachedSw': {'versions': []}}}
-    path = eessi.cli.find.cache_file()
+    path = eessi.cli.search.cache_file()
     write_cached_metadata(cached, path)
     make_cache_stale(path)
 
     def fail_fetch(*args, **kwargs):
         raise urllib.error.URLError('could not connect to server')
 
-    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', fail_fetch)
+    monkeypatch.setattr(eessi.cli.search, 'fetch_metadata', fail_fetch)
     assert load_metadata() == cached
 
 
@@ -266,6 +266,6 @@ def test_load_metadata_error_without_cache_on_fetch_failure(monkeypatch, tmp_pat
     def fail_fetch(*args, **kwargs):
         raise urllib.error.URLError('could not connect to server')
 
-    monkeypatch.setattr(eessi.cli.find, 'fetch_metadata', fail_fetch)
+    monkeypatch.setattr(eessi.cli.search, 'fetch_metadata', fail_fetch)
     with pytest.raises(SystemExit):
         load_metadata()
