@@ -258,7 +258,7 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
 
 
 @app.command()
-def find(
+def search(
     name: Annotated[str, typer.Argument(help="Name of the software to look for")],
     help: bool = typer.Option(
         None,  # default value
@@ -270,7 +270,7 @@ def find(
     ),
 ):
     """
-    Find software in EESSI versions
+    Search for software in EESSI versions
     """
     if not name:
         report_error("Name of the software to look for is not specified, which is required!")
