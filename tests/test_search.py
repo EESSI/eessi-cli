@@ -170,7 +170,7 @@ def test_get_gpu_vendors():
     """
     Tests for get_gpu_vendors
     """
-    assert get_gpu_vendors(METADATA['software']['GROMACS']) == ['NVIDIA', 'AMD']
+    assert get_gpu_vendors(METADATA['software']['GROMACS']) == ['AMD', 'NVIDIA']
     # no gpu_arch key at all
     assert get_gpu_vendors(METADATA['software']['OpenMPI']) == []
     # empty gpu_arch
