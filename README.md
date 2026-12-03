@@ -80,12 +80,12 @@ eessi check
         ℹ Client profile:  UNKNOWN
 ```
 
-### `find` subcommand
+### `search` subcommand
 
 Look up software in the EESSI software stack, across all EESSI versions
 
 ```shell
-eessi find GROMACS
+eessi search GROMACS
 ```
 
 The software metadata is fetched from the EESSI API Data at https://www.eessi.io/api_data/data/eessi_api_metadata_software.json
@@ -116,7 +116,7 @@ Found GROMACS in 3 of 3 EESSI versions (13 module versions):
 If the software is not found, an error is reported (exit code 1),
 with a "did you mean?" suggestion in case of a typo:
 ```
-eessi find torch
+eessi search torch
 🔎 Searching EESSI software catalog for 'torch'...
 Software with name 'torch' not found in the EESSI software catalog.
 Did you mean one of: PyTorch, torchvision?
