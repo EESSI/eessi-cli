@@ -176,6 +176,20 @@ def get_arch_families(entry: dict) -> list[str]:
     return sorted(families)
 
 
+def get_gpu_module_names(entry: dict) -> set[str]:
+    """
+    Get full module names of all GPU-enabled versions of the given software,
+    based on the 'gpu_arch' in its version entries
+    """
+    gpu_modules = set()
+    for version_entry in entry.get('versions', []):
+        if version_entry.get('gpu_arch'):
+            module_name = version_entry.get('module', {}).get('full_module_name')
+            if module_name:
+                gpu_modules.add(module_name)
+    return gpu_modules
+
+
 def software_docs_url(sw_name: str) -> str:
     """
     URL of the available software page in the EESSI documentation for the given software
@@ -224,6 +238,7 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
     by_eessi_version = group_by_eessi_version(entry)
     found_versions = sorted(by_eessi_version)
     total = sum(len(modules) for modules in by_eessi_version.values())
+    gpu_modules = get_gpu_module_names(entry)
 
     rich_print(
         f"Found [bold]{escape(sw_name)}[/bold] in {len(found_versions)} of "
@@ -250,7 +265,8 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
         n = len(modules)
         rich_print(f"  [bold]EESSI/{escape(eessi_version)}[/bold] ({n} version{'s' if n != 1 else ''}):")
         for module in modules:
-            rich_print(f"    - {escape(module)}")
+            marker = ' (GPU)' if module in gpu_modules else ''
+            rich_print(f"    - {escape(module)}{marker}")
 
     missing = [v for v in all_eessi_versions if v not in by_eessi_version]
     if missing:
