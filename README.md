@@ -101,15 +101,15 @@ Found GROMACS in 3 of 3 EESSI versions (13 module versions):
   More details: https://www.eessi.io/docs/available_software/detail/GROMACS/
   Supported architectures: aarch64, x86_64
 
-  2023.06 (5 versions):
+  EESSI/2023.06 (5 versions):
     - GROMACS/2024.1-foss-2023b
     - GROMACS/2024.3-foss-2023b
     - GROMACS/2024.3-foss-2023b-PLUMED-2.9.2
     - GROMACS/2024.4-foss-2023b
     - GROMACS/2024.4-foss-2023b-CUDA-12.4.0
-  2025.06 (7 versions):
+  EESSI/2025.06 (7 versions):
     ...
-  2026.06 (1 version):
+  EESSI/2026.06 (1 version):
     - GROMACS/2026.3-foss-2026.1-CUDA-13.3.0
 ```
 
