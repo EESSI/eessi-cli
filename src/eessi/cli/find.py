@@ -206,6 +206,17 @@ def get_matching_software_names(metadata: dict, name: str, max_matches: int = 10
     return sorted(matches)[:max_matches]
 
 
+def shorten_description(description: str, max_length: int = 200) -> str:
+    """
+    Flatten description to a single line, and shorten it at a word boundary
+    if it is longer than the given max length
+    """
+    description = ' '.join(description.split())
+    if len(description) > max_length:
+        description = description[:max_length].rsplit(' ', 1)[0].rstrip() + '...'
+    return description
+
+
 def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[str]):
     """
     Print overview of EESSI versions that contain the given software, with all its versions
@@ -219,10 +230,7 @@ def print_software_overview(sw_name: str, entry: dict, all_eessi_versions: list[
         f"{len(all_eessi_versions)} EESSI versions ({total} module versions):"
     )
 
-    # flatten description to a single line, and keep it short
-    description = ' '.join((entry.get('description') or '').split())
-    if len(description) > 100:
-        description = description[:97].rstrip() + '...'
+    description = shorten_description(entry.get('description') or '')
     if description:
         rich_print(f"  [dim]{escape(description)}[/dim]")
 
