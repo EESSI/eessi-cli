@@ -92,6 +92,12 @@ The software metadata is fetched from the EESSI API Data at https://www.eessi.io
 and cached temporarily in `~/.cache/eessi-cli` (or `$XDG_CACHE_HOME/eessi-cli`) for 6 hours,
 so no network access is needed for repeated lookups within that period.
 
+Alternatively, a local copy of the metadata JSON file can be provided to avoid any network access:
+
+```shell
+eessi search GROMACS --metadata-file /path/to/eessi_api_metadata_software.json
+```
+
 Example output:
 ```
 🔎 Searching EESSI software catalog for 'GROMACS'...
