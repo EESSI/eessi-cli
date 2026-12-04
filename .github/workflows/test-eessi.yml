@@ -70,6 +70,20 @@ jobs:
         grep "Software with name 'cccore' not found" search.out
         grep "Did you mean one of:.*GCCcore" search.out
 
+        # Non-existing metadata file
+        eessi search --metadata-file /does/not/exist.json GCCcore 2>&1 | tee search.out
+        grep "Failed to read metadata file" search.out
+
+        # Wrong type of metadata file
+        echo '{"a": "b"}' > wrong_metadata.json
+        eessi search --metadata-file wrong_metadata.json GCCcore 2>&1 | tee search.out
+        grep "does not look like the EESSI software metadata JSON file" search.out
+
+        # Use manually downloaded metadata file
+        wget -O eessi.json https://www.eessi.io/api_data/data/eessi_api_metadata_software.json
+        eessi search --metadata-file eessi.json GCCcore 2>&1 | tee search.out
+        grep "Found GCCcore in" search.out
+
     - name: Mount EESSI CernVM-FS repository
       uses: cvmfs-contrib/github-action-cvmfs@bc6dae3b3c00a732994bacfac8f0902a3e422c53 # v5.4
       with:
