@@ -48,6 +48,46 @@ jobs:
         grep 'ERROR Number of cache cleanups in last 24h:  UNKNOWN' check.out
         grep 'List of Stratum-1 mirror servers:  UNKNOWN' check.out
 
+    - name: Test 'eessi search'
+      env:
+        # when output is not connected to a terminal, rich wraps lines at 80 columns;
+        # use a wider width so the greps below can rely on single-line output
+        COLUMNS: 300
+      run: |
+        source ~/env
+        # Existing CPU-only software
+        eessi search GCCcore 2>&1 | tee search.out
+        grep "Found GCCcore in" search.out
+        grep "Supported CPU families:" search.out
+
+        # Existing GPU software
+        eessi search CUDA-Samples 2>&1 | tee search.out
+        grep "Found CUDA-Samples in" search.out
+        grep "Supported GPU families:" search.out
+
+        # Non-existing software
+        eessi search NoSuchSoftware 2>&1 | tee search.out
+        grep "Software with name 'NoSuchSoftware' not found" search.out
+
+        # Non-existing software with similar name
+        eessi search cccore 2>&1 | tee search.out
+        grep "Software with name 'cccore' not found" search.out
+        grep "Did you mean one of:.*GCCcore" search.out
+
+        # Non-existing metadata file
+        eessi search --metadata-file /does/not/exist.json GCCcore 2>&1 | tee search.out
+        grep "Failed to read metadata file" search.out
+
+        # Wrong type of metadata file
+        echo '{"a": "b"}' > wrong_metadata.json
+        eessi search --metadata-file wrong_metadata.json GCCcore 2>&1 | tee search.out
+        grep "does not look like the EESSI software metadata JSON file" search.out
+
+        # Use manually downloaded metadata file
+        wget -O eessi.json https://www.eessi.io/api_data/data/eessi_api_metadata_software.json
+        eessi search --metadata-file eessi.json GCCcore 2>&1 | tee search.out
+        grep "Found GCCcore in" search.out
+
     - name: Mount EESSI CernVM-FS repository
       uses: cvmfs-contrib/github-action-cvmfs@bc6dae3b3c00a732994bacfac8f0902a3e422c53 # v5.4
       with:

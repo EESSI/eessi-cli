@@ -80,6 +80,55 @@ eessi check
         ℹ Client profile:  UNKNOWN
 ```
 
+### `search` subcommand
+
+Look up software in the EESSI software stack, across all EESSI versions
+
+```shell
+eessi search GROMACS
+```
+
+The software metadata is fetched from the EESSI API Data at https://www.eessi.io/api_data/data/eessi_api_metadata_software.json
+and cached temporarily in `~/.cache/eessi-cli` (or `$XDG_CACHE_HOME/eessi-cli`) for 6 hours,
+so no network access is needed for repeated lookups within that period.
+
+Alternatively, a local copy of the metadata JSON file can be provided to avoid any network access:
+
+```shell
+eessi search GROMACS --metadata-file /path/to/eessi_api_metadata_software.json
+```
+
+Example output:
+```
+🔎 Searching EESSI software stack for 'GROMACS'...
+Found GROMACS in 3 of 3 EESSI versions (13 module versions):
+  GROMACS is a versatile package to perform molecular dynamics, i.e. simulate the Newtonian equations of motion for systems with hundreds to millions of particles. This is a GPU enabled build,...
+  Homepage: https://www.gromacs.org
+  More details: https://www.eessi.io/docs/available_software/detail/GROMACS/
+  Supported CPU families: AMD, Intel, Arm
+  Supported GPU families: NVIDIA
+
+  EESSI/2023.06 (5 versions):
+    - GROMACS/2024.1-foss-2023b
+    - GROMACS/2024.3-foss-2023b
+    - GROMACS/2024.3-foss-2023b-PLUMED-2.9.2
+    - GROMACS/2024.4-foss-2023b
+    - GROMACS/2024.4-foss-2023b-CUDA-12.4.0 (GPU)
+  EESSI/2025.06 (7 versions):
+    ...
+  EESSI/2026.06 (1 version):
+    - GROMACS/2026.3-foss-2026.1-CUDA-13.3.0 (GPU)
+```
+
+If the software is not found, an error is reported (exit code 1),
+with a "did you mean?" suggestion in case of a typo or a partial name:
+```
+eessi search torch
+🔎 Searching EESSI software stack for 'torch'...
+Software with name 'torch' not found in the EESSI software stack.
+Did you mean one of: PyTorch, torchvision?
+```
+
 ### `init` subcommand
 
 Initialize shell environment for using EESSI
