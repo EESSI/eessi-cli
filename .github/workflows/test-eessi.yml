@@ -49,6 +49,10 @@ jobs:
         grep 'List of Stratum-1 mirror servers:  UNKNOWN' check.out
 
     - name: Test 'eessi search'
+      env:
+        # when output is not connected to a terminal, rich wraps lines at 80 columns;
+        # use a wider width so the greps below can rely on single-line output
+        COLUMNS: 300
       run: |
         source ~/env
         # Existing CPU-only software
