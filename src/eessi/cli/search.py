@@ -125,9 +125,32 @@ def load_metadata() -> dict:
                 f"Falling back to cached metadata from {time.ctime(cached_mtime)}."
             )
             return cached_data
-        report_error(f"Failed to fetch {EESSI_API_METADATA_SOFTWARE_JSON}: {err}")
+        report_error(
+            f"Failed to fetch {EESSI_API_METADATA_SOFTWARE_JSON}: {err}. "
+            f"As an alternative, you can download the file manually and point "
+            f"'eessi search' to it with the --metadata-file option."
+        )
 
     write_cached_metadata(data, path)
+    return data
+
+
+def load_metadata_from_file(path: str) -> dict:
+    """
+    Load EESSI software metadata from a local JSON file at the given path
+    """
+    try:
+        with open(path, 'r') as fp:
+            data = json.load(fp)
+    except OSError as err:
+        report_error(f"Failed to read metadata file {path}: {err}")
+    except json.JSONDecodeError as err:
+        report_error(f"Failed to parse metadata file {path} as JSON: {err}")
+    if not isinstance(data, dict) or not isinstance(data.get('software'), dict):
+        report_error(
+            f"Metadata file {path} does not look like the EESSI software metadata JSON file "
+            f"(expected a JSON object with a 'software' key)"
+        )
     return data
 
 
@@ -338,6 +361,9 @@ def search(
         callback=help_callback,
         is_eager=True,
     ),
+    metadata_file: Annotated[str, typer.Option(
+        help="Path to a local EESSI software metadata JSON file, instead of fetching it from the internet"
+    )] = '',
 ):
     """
     Search for software in EESSI versions
@@ -347,7 +373,10 @@ def search(
 
     rich_print(f":magnifying_glass_tilted_right: Searching EESSI software stack for '{name}'...")
 
-    metadata = load_metadata()
+    if metadata_file:
+        metadata = load_metadata_from_file(metadata_file)
+    else:
+        metadata = load_metadata()
 
     sw_name, entry = search_software(metadata, name)
     if sw_name is None or entry is None:
