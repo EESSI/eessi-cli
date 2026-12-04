@@ -100,7 +100,7 @@ eessi search GROMACS --metadata-file /path/to/eessi_api_metadata_software.json
 
 Example output:
 ```
-🔎 Searching EESSI software catalog for 'GROMACS'...
+🔎 Searching EESSI software stack for 'GROMACS'...
 Found GROMACS in 3 of 3 EESSI versions (13 module versions):
   GROMACS is a versatile package to perform molecular dynamics, i.e. simulate the Newtonian equations of motion for systems with hundreds to millions of particles. This is a GPU enabled build,...
   Homepage: https://www.gromacs.org
@@ -121,11 +121,11 @@ Found GROMACS in 3 of 3 EESSI versions (13 module versions):
 ```
 
 If the software is not found, an error is reported (exit code 1),
-with a "did you mean?" suggestion in case of a typo:
+with a "did you mean?" suggestion in case of a typo or a partial name:
 ```
 eessi search torch
-🔎 Searching EESSI software catalog for 'torch'...
-Software with name 'torch' not found in the EESSI software catalog.
+🔎 Searching EESSI software stack for 'torch'...
+Software with name 'torch' not found in the EESSI software stack.
 Did you mean one of: PyTorch, torchvision?
 ```
 

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import sys
@@ -283,14 +284,17 @@ def search_software(metadata: dict, name: str):
 
 def get_matching_software_names(metadata: dict, name: str, max_matches: int = 10) -> list[str]:
     """
-    Get names of software matching the given name (case-insensitive substring match)
+    Get names of software to suggest for a name that has no exact match:
+    names containing the given name (case-insensitive substring match),
+    plus similar names in case of a typo (e.g. 'GROMACS' for 'GROMACSS')
     """
-    matches = [
-        sw_name
-        for sw_name in metadata.get('software', {})
-        if name.lower() in sw_name.lower()
-    ]
-    return sorted(matches)[:max_matches]
+    sw_names = list(metadata.get('software', {}))
+    lower_to_name = {sw_name.lower(): sw_name for sw_name in sw_names}
+    lower_name = name.lower()
+    matches = [sw_name for sw_name in sw_names if lower_name in sw_name.lower()]
+    similar = difflib.get_close_matches(lower_name, lower_to_name, n=max_matches, cutoff=0.8)
+    matches += [lower_to_name[sw_name] for sw_name in similar]
+    return sorted(set(matches))[:max_matches]
 
 
 def shorten_description(description: str, max_length: int = 200) -> str:

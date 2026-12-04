@@ -268,6 +268,11 @@ def test_get_matching_software_names():
     assert get_matching_software_names(METADATA, 'MPI') == ['OpenMPI']
     assert get_matching_software_names(METADATA, 'nomatch') == []
 
+    # typos are suggested too (case-insensitive)
+    assert get_matching_software_names(METADATA, 'GROMACSS') == ['GROMACS']
+    assert get_matching_software_names(METADATA, 'gromaks') == ['GROMACS']
+    assert get_matching_software_names(METADATA, 'OpenMPl') == ['OpenMPI']
+
 
 def test_load_metadata_fresh_cache(monkeypatch, tmp_path):
     """
