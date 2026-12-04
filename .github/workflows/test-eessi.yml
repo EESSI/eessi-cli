@@ -48,6 +48,28 @@ jobs:
         grep 'ERROR Number of cache cleanups in last 24h:  UNKNOWN' check.out
         grep 'List of Stratum-1 mirror servers:  UNKNOWN' check.out
 
+    - name: Test 'eessi search'
+      run: |
+        source ~/env
+        # Existing CPU-only software
+        eessi search GCCcore 2>&1 | tee search.out
+        grep "Found GCCcore in" search.out
+        grep "Supported CPU families:" search.out
+
+        # Existing GPU software
+        eessi search CUDA-Samples 2>&1 | tee search.out
+        grep "Found CUDA-Samples in" search.out
+        grep "Supported GPU families:" search.out
+
+        # Non-existing software
+        eessi search NoSuchSoftware 2>&1 | tee search.out
+        grep "Software with name 'NoSuchSoftware' not found" search.out
+
+        # Non-existing software with similar name
+        eessi search cccore 2>&1 | tee search.out
+        grep "Software with name 'cccore' not found" search.out
+        grep "Did you mean one of:.*GCCcore" search.out
+
     - name: Mount EESSI CernVM-FS repository
       uses: cvmfs-contrib/github-action-cvmfs@bc6dae3b3c00a732994bacfac8f0902a3e422c53 # v5.4
       with:
