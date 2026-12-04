@@ -16,6 +16,7 @@ from eessi.cli.search import (
     get_matching_software_names,
     group_by_eessi_version,
     load_metadata,
+    load_metadata_from_file,
     map_cpu_arch_to_family,
     map_gpu_target_to_vendor,
     search_software,
@@ -318,7 +319,7 @@ def test_load_metadata_fallback_stale_cache_on_fetch_failure(monkeypatch, tmp_pa
     assert load_metadata() == cached
 
 
-def test_load_metadata_error_without_cache_on_fetch_failure(monkeypatch, tmp_path):
+def test_load_metadata_error_without_cache_on_fetch_failure(monkeypatch, tmp_path, capsys):
     """
     Tests for load_metadata erroring out when there is no cache and fetching fails
     """
@@ -330,3 +331,37 @@ def test_load_metadata_error_without_cache_on_fetch_failure(monkeypatch, tmp_pat
     monkeypatch.setattr(eessi.cli.search, 'fetch_metadata', fail_fetch)
     with pytest.raises(SystemExit):
         load_metadata()
+
+    # the error message points to the --metadata-file option as an alternative
+    assert '--metadata-file' in capsys.readouterr().err
+
+
+def test_load_metadata_from_file(tmp_path):
+    """
+    Tests for load_metadata_from_file
+    """
+    path = tmp_path / 'metadata.json'
+    path.write_text(json.dumps(METADATA))
+    assert load_metadata_from_file(str(path)) == METADATA
+
+    # missing file
+    with pytest.raises(SystemExit):
+        load_metadata_from_file(str(tmp_path / 'nonexistent.json'))
+
+    # invalid JSON
+    bad_json = tmp_path / 'bad.json'
+    bad_json.write_text('not valid JSON')
+    with pytest.raises(SystemExit):
+        load_metadata_from_file(str(bad_json))
+
+    # JSON that is not an object
+    not_object = tmp_path / 'not_object.json'
+    not_object.write_text(json.dumps(['not', 'an', 'object']))
+    with pytest.raises(SystemExit):
+        load_metadata_from_file(str(not_object))
+
+    # JSON object without a 'software' key
+    no_software = tmp_path / 'no_software.json'
+    no_software.write_text(json.dumps({'other': 'key'}))
+    with pytest.raises(SystemExit):
+        load_metadata_from_file(str(no_software))
